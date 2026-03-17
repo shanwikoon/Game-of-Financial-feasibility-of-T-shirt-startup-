@@ -1,0 +1,1587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ThreadBank — T-Shirt Business Feasibility Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0d0d;
+    --surface: #161616;
+    --card: #1e1e1e;
+    --accent: #f5c400;
+    --accent2: #ff4d4d;
+    --accent3: #00e5a0;
+    --text: #f0f0f0;
+    --muted: #888;
+    --border: #2a2a2a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE TEXTURE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.4;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(13,13,13,0.95);
+    backdrop-filter: blur(10px);
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 2px;
+    color: var(--accent);
+  }
+  .logo span { color: var(--text); }
+
+  .progress-area { display: flex; align-items: center; gap: 12px; flex: 1; justify-content: center; }
+
+  .stage-dots { display: flex; gap: 8px; }
+  .dot {
+    width: 32px; height: 8px;
+    border-radius: 4px;
+    background: var(--border);
+    transition: all 0.4s;
+    cursor: default;
+  }
+  .dot.done { background: var(--accent3); }
+  .dot.active { background: var(--accent); width: 48px; }
+
+  .score-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    background: rgba(245,196,0,0.1);
+    border: 1px solid rgba(245,196,0,0.3);
+    padding: 6px 14px;
+    border-radius: 20px;
+  }
+
+  /* MAIN CONTAINER */
+  .game-container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* SCREENS */
+  .screen { display: none; animation: fadeIn 0.5s ease; }
+  .screen.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* TYPOGRAPHY */
+  .stage-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(48px, 8vw, 80px); line-height: 0.95; letter-spacing: 1px; }
+  h2 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(32px, 5vw, 52px); letter-spacing: 1px; }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.6;
+    margin-top: 12px;
+    max-width: 600px;
+  }
+
+  /* BUTTONS */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 32px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: #ffd700; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(245,196,0,0.3); }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-green {
+    background: var(--accent3);
+    color: #000;
+  }
+  .btn-green:hover { background: #00ffc0; transform: translateY(-2px); }
+
+  /* CARD */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    transition: all 0.2s;
+  }
+
+  /* HERO SCREEN */
+  .hero-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 48px;
+    align-items: center;
+    min-height: 70vh;
+  }
+
+  .hero-tshirt {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .tshirt-svg-wrapper {
+    position: relative;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+
+  .tshirt-glow {
+    position: absolute;
+    inset: -20px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245,196,0,0.15), transparent 70%);
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%, 100% { opacity: 0.5; }
+    50% { opacity: 1; }
+  }
+
+  .hero-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 28px;
+  }
+
+  .mini-stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+  }
+  .mini-stat-val { font-family: 'Bebas Neue', sans-serif; font-size: 28px; color: var(--accent); }
+  .mini-stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+  /* COST ITEM CARDS */
+  .cost-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 14px;
+    margin: 28px 0;
+  }
+
+  .cost-item {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .cost-item:hover { border-color: var(--accent); transform: translateY(-3px); }
+
+  .cost-item.selected {
+    border-color: var(--accent3);
+    background: rgba(0,229,160,0.05);
+  }
+
+  .cost-item .check {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    opacity: 0;
+    transition: all 0.2s;
+    transform: scale(0);
+  }
+
+  .cost-item.selected .check { opacity: 1; transform: scale(1); }
+
+  .cost-item .item-icon { font-size: 32px; margin-bottom: 8px; }
+  .cost-item .item-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .cost-item .item-amount { font-family: 'Space Mono', monospace; font-size: 18px; color: var(--accent); }
+  .cost-item .item-note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* TOTAL BAR */
+  .total-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 8px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .total-label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .total-value { font-family: 'Bebas Neue', sans-serif; font-size: 44px; color: var(--accent); }
+  .total-hint { font-size: 13px; color: var(--muted); max-width: 280px; }
+
+  /* VARIABLE COST BUILDER */
+  .shirt-builder {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin: 28px 0;
+    align-items: start;
+  }
+
+  .shirt-visual {
+    position: sticky;
+    top: 80px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    text-align: center;
+  }
+
+  .cost-breakdown {
+    margin-top: 16px;
+    text-align: left;
+  }
+
+  .breakdown-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    opacity: 0;
+    transition: all 0.3s;
+    transform: translateX(-10px);
+  }
+
+  .breakdown-row.visible {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  .breakdown-row .row-icon { font-size: 18px; margin-right: 8px; }
+  .breakdown-row .row-cost { font-family: 'Space Mono', monospace; color: var(--accent2); }
+
+  .total-shirt-cost {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: 14px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .total-shirt-cost .val { font-family: 'Bebas Neue', sans-serif; font-size: 36px; color: var(--accent2); }
+
+  .vc-items { display: flex; flex-direction: column; gap: 12px; }
+
+  .vc-item {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .vc-item:hover { border-color: var(--accent); }
+  .vc-item.selected { border-color: var(--accent2); background: rgba(255,77,77,0.05); }
+  .vc-item .vc-icon { font-size: 28px; flex-shrink: 0; }
+  .vc-item .vc-info { flex: 1; }
+  .vc-item .vc-name { font-weight: 700; font-size: 14px; }
+  .vc-item .vc-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .vc-item .vc-price { font-family: 'Space Mono', monospace; font-size: 16px; color: var(--accent); }
+  .vc-item .vc-check { font-size: 18px; opacity: 0; transition: opacity 0.2s; }
+  .vc-item.selected .vc-check { opacity: 1; }
+
+  /* PRICING STAGE */
+  .pricing-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    margin: 28px 0;
+    align-items: start;
+  }
+
+  .price-control .slider-wrap {
+    margin: 20px 0;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 8px;
+    border-radius: 4px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 12px rgba(245,196,0,0.5);
+    transition: transform 0.2s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  .price-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 72px;
+    color: var(--accent);
+    text-align: center;
+    line-height: 1;
+    margin: 8px 0;
+  }
+
+  .price-label { text-align: center; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* PIE CHART (CSS) */
+  .pie-container {
+    position: relative;
+    width: 220px;
+    height: 220px;
+    margin: 0 auto 16px;
+  }
+
+  .pie-svg { width: 100%; height: 100%; }
+
+  .pie-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .pie-legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  .legend-val { font-family: 'Space Mono', monospace; margin-left: auto; }
+
+  /* BREAK EVEN */
+  .breakeven-visual {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .be-number {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 80px;
+    color: var(--accent3);
+    line-height: 1;
+  }
+
+  .be-label { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .be-formula {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 16px;
+    text-align: left;
+    line-height: 1.8;
+  }
+
+  .be-warning {
+    background: rgba(255,77,77,0.1);
+    border: 1px solid rgba(255,77,77,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--accent2);
+    margin-top: 12px;
+    display: none;
+  }
+
+  /* SALES FORECAST */
+  .forecast-layout {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 28px;
+    margin: 28px 0;
+    align-items: start;
+  }
+
+  .sales-control { display: flex; flex-direction: column; gap: 20px; }
+
+  .control-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+
+  .control-card label {
+    font-size: 13px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: block;
+    margin-bottom: 12px;
+  }
+
+  .val-display {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 42px;
+    color: var(--text);
+    text-align: center;
+    margin: 8px 0;
+  }
+
+  /* BAR CHART */
+  .chart-wrapper {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .chart-title { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; margin-bottom: 20px; }
+
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 180px;
+    position: relative;
+    padding-bottom: 30px;
+  }
+
+  .bar-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    height: 100%;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .bar {
+    width: 100%;
+    border-radius: 6px 6px 0 0;
+    transition: height 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    min-height: 4px;
+    position: relative;
+  }
+
+  .bar-rev { background: linear-gradient(180deg, #f5c400, #e6a700); }
+  .bar-cost { background: linear-gradient(180deg, #ff4d4d, #cc0000); }
+  .bar-profit-pos { background: linear-gradient(180deg, #00e5a0, #00b37d); }
+  .bar-profit-neg { background: linear-gradient(180deg, #ff8080, #ff4d4d); }
+
+  .bar-label { font-size: 10px; color: var(--muted); text-align: center; font-family: 'Space Mono', monospace; }
+
+  .chart-legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .cl-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+  .cl-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* PROFIT METER */
+  .profit-meter {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  .profit-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 52px;
+    transition: color 0.3s;
+  }
+
+  .profit-val.positive { color: var(--accent3); }
+  .profit-val.negative { color: var(--accent2); }
+  .profit-val.zero { color: var(--muted); }
+
+  .profit-status {
+    font-size: 13px;
+    margin-top: 4px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    display: inline-block;
+  }
+
+  .status-profit { background: rgba(0,229,160,0.1); color: var(--accent3); }
+  .status-loss { background: rgba(255,77,77,0.1); color: var(--accent2); }
+  .status-be { background: rgba(245,196,0,0.1); color: var(--accent); }
+
+  /* VERDICT */
+  .verdict-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 28px 0; }
+
+  .verdict-main {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .verdict-emoji { font-size: 80px; display: block; margin-bottom: 16px; animation: verdictBounce 0.5s ease; }
+
+  @keyframes verdictBounce {
+    0% { transform: scale(0); }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); }
+  }
+
+  .verdict-title { font-family: 'Bebas Neue', sans-serif; font-size: 36px; }
+  .verdict-sub { color: var(--muted); font-size: 14px; margin-top: 8px; line-height: 1.6; }
+
+  .summary-table { display: flex; flex-direction: column; gap: 12px; }
+
+  .sum-row {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .sum-label { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sum-val { font-family: 'Space Mono', monospace; font-size: 16px; font-weight: 700; }
+
+  .sum-val.good { color: var(--accent3); }
+  .sum-val.bad { color: var(--accent2); }
+  .sum-val.neutral { color: var(--accent); }
+
+  .takeaways {
+    margin-top: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px 24px;
+  }
+
+  .takeaway-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 14px;
+  }
+
+  .takeaway-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+    margin-bottom: 10px;
+  }
+
+  .takeaway-item strong { color: var(--text); }
+
+  .take-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+  .restart-area { text-align: center; margin-top: 32px; }
+
+  /* CONCEPT PILL */
+  .concept-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(245,196,0,0.1);
+    border: 1px solid rgba(245,196,0,0.25);
+    border-radius: 20px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: var(--accent);
+    margin-bottom: 16px;
+    font-family: 'Space Mono', monospace;
+  }
+
+  /* NAV */
+  .nav-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .nav-hint { font-size: 13px; color: var(--muted); }
+
+  /* TOOLTIP */
+  .tooltip {
+    position: relative;
+    display: inline-block;
+    cursor: help;
+    color: var(--accent);
+    border-bottom: 1px dashed;
+  }
+
+  .tooltip .tip-text {
+    visibility: hidden;
+    background: #333;
+    color: var(--text);
+    font-size: 12px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    position: absolute;
+    bottom: 130%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 200px;
+    z-index: 10;
+    line-height: 1.5;
+    pointer-events: none;
+    transition: opacity 0.2s;
+    opacity: 0;
+  }
+
+  .tooltip:hover .tip-text { visibility: visible; opacity: 1; }
+
+  /* ANIMATIONS */
+  @keyframes slideIn {
+    from { transform: translateX(-20px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .anim-slide { animation: slideIn 0.4s ease forwards; }
+
+  /* RESPONSIVE */
+  @media (max-width: 640px) {
+    .hero-layout, .shirt-builder, .pricing-layout, .forecast-layout, .verdict-layout {
+      grid-template-columns: 1fr;
+    }
+    .topbar { padding: 12px 16px; }
+    .game-container { padding: 24px 16px; }
+    h1 { font-size: 42px; }
+    .cost-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* STAGE BADGE */
+  .stage-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+  .stage-badge .step-num {
+    background: var(--accent);
+    color: #000;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* ALERT */
+  .alert {
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 14px;
+    margin-top: 16px;
+    line-height: 1.5;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .alert-info { background: rgba(0,229,160,0.08); border: 1px solid rgba(0,229,160,0.2); color: var(--accent3); }
+  .alert-warn { background: rgba(255,196,0,0.08); border: 1px solid rgba(255,196,0,0.2); color: var(--accent); }
+
+  /* Score popup */
+  .score-pop {
+    position: fixed;
+    top: 70px;
+    right: 30px;
+    background: var(--accent);
+    color: #000;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    padding: 8px 20px;
+    border-radius: 10px;
+    z-index: 200;
+    pointer-events: none;
+    animation: scorePop 1.5s forwards;
+  }
+
+  @keyframes scorePop {
+    0% { opacity: 0; transform: translateY(10px) scale(0.8); }
+    20% { opacity: 1; transform: translateY(0) scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-20px); }
+  }
+
+  /* concept box */
+  .concept-box {
+    background: rgba(245,196,0,0.05);
+    border: 1px solid rgba(245,196,0,0.2);
+    border-radius: 12px;
+    padding: 16px 20px;
+    margin-bottom: 20px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .concept-box strong { color: var(--accent); }
+
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">Thread<span>Bank</span></div>
+  <div class="progress-area">
+    <div class="stage-dots" id="dots">
+      <div class="dot active" data-s="0"></div>
+      <div class="dot" data-s="1"></div>
+      <div class="dot" data-s="2"></div>
+      <div class="dot" data-s="3"></div>
+      <div class="dot" data-s="4"></div>
+    </div>
+  </div>
+  <div class="score-badge">🏆 <span id="scoreDisplay">0</span> pts</div>
+</div>
+
+<!-- GAME CONTAINER -->
+<div class="game-container">
+
+  <!-- ===== SCREEN 0: WELCOME ===== -->
+  <div class="screen active" id="screen0">
+    <div class="hero-layout">
+      <div class="hero-text">
+        <div class="stage-label">Financial Feasibility</div>
+        <h1>PRINT.<br>PROFIT.<br>LAUNCH.</h1>
+        <p class="subtitle">You're Alex — a Level 4 student with a big idea: selling custom printed T-shirts.<br><br>Before spending a single penny, let's find out if your business is actually <strong style="color:var(--accent)">worth doing</strong>.</p>
+        <div class="hero-stats">
+          <div class="mini-stat">
+            <div class="mini-stat-val">5</div>
+            <div class="mini-stat-label">Stages</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val">15</div>
+            <div class="mini-stat-label">min</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val">£££</div>
+            <div class="mini-stat-label">Real Maths</div>
+          </div>
+          <div class="mini-stat">
+            <div class="mini-stat-val">1</div>
+            <div class="mini-stat-label">Verdict</div>
+          </div>
+        </div>
+        <div style="margin-top:28px; display:flex; gap:12px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="goTo(1)">Start Game →</button>
+        </div>
+      </div>
+      <div class="hero-tshirt">
+        <div class="tshirt-svg-wrapper">
+          <div class="tshirt-glow"></div>
+          <svg width="260" height="280" viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- T-shirt shape -->
+            <path d="M80 20 L30 70 L65 85 L55 250 H205 L195 85 L230 70 L180 20 Q155 38 130 38 Q105 38 80 20Z"
+              fill="#1a1a1a" stroke="#2a2a2a" stroke-width="2"/>
+            <!-- Collar -->
+            <path d="M80 20 Q105 38 130 38 Q155 38 180 20" fill="none" stroke="#333" stroke-width="3"/>
+            <!-- Logo on shirt -->
+            <text x="130" y="150" font-family="'Bebas Neue', sans-serif" font-size="28" fill="#f5c400" text-anchor="middle">£ ALEX</text>
+            <text x="130" y="175" font-family="'DM Sans', sans-serif" font-size="11" fill="#555" text-anchor="middle">CUSTOM PRINTS</text>
+            <!-- Star designs -->
+            <text x="90" y="120" font-size="16" fill="#333">✦</text>
+            <text x="162" y="130" font-size="12" fill="#2a2a2a">✦</text>
+            <text x="105" y="200" font-size="10" fill="#2a2a2a">●</text>
+            <text x="155" y="210" font-size="8" fill="#2a2a2a">●</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="concept-box" style="margin-top: 32px;">
+      💡 <strong>What is Financial Feasibility?</strong> It means checking: "Will this business make money — or lose it?" We calculate <strong>costs</strong>, set a <strong>price</strong>, find the <strong>break-even point</strong>, and forecast <strong>profit</strong>.
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 1: FIXED COSTS ===== -->
+  <div class="screen" id="screen1">
+    <div class="stage-badge"><div class="step-num">1</div> Stage 1 of 4 — Fixed Costs</div>
+    <div class="concept-pill">💡 Fixed costs = paid whether you sell 0 or 1,000 shirts</div>
+    <h2>What does Alex need to START?</h2>
+    <p class="subtitle">Click every item Alex needs to launch the business. These are your <strong style="color:var(--accent)">one-off startup costs</strong>.</p>
+
+    <div class="cost-grid" id="fixedGrid">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="total-bar">
+      <div>
+        <div class="total-label">Total Fixed Costs</div>
+        <div class="total-value" id="fixedTotal">£0</div>
+      </div>
+      <div class="total-hint" id="fixedHint">👆 Select all the items Alex needs to start the business</div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-secondary" onclick="goTo(0)">← Back</button>
+      <div class="nav-hint" id="fixedNavHint">Select at least 3 items to continue</div>
+      <button class="btn btn-primary" id="fixedNext" onclick="goTo(2)" disabled>Next: Variable Costs →</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 2: VARIABLE COSTS ===== -->
+  <div class="screen" id="screen2">
+    <div class="stage-badge"><div class="step-num">2</div> Stage 2 of 4 — Variable Costs</div>
+    <div class="concept-pill">💡 Variable costs = paid FOR EVERY shirt you make</div>
+    <h2>What goes into ONE shirt?</h2>
+    <p class="subtitle">Click each ingredient that goes into making a single T-shirt. Watch the cost build up!</p>
+
+    <div class="shirt-builder">
+      <div class="vc-items" id="vcItems">
+        <!-- filled by JS -->
+      </div>
+      <div class="shirt-visual">
+        <div style="font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Cost Per Shirt</div>
+        <svg width="140" height="150" viewBox="0 0 260 280" fill="none" xmlns="http://www.w3.org/2000/svg" style="opacity:0.8">
+          <path d="M80 20 L30 70 L65 85 L55 250 H205 L195 85 L230 70 L180 20 Q155 38 130 38 Q105 38 80 20Z"
+            fill="#1e1e1e" stroke="#333" stroke-width="3"/>
+          <path d="M80 20 Q105 38 130 38 Q155 38 180 20" fill="none" stroke="#444" stroke-width="3"/>
+        </svg>
+        <div class="cost-breakdown" id="vcBreakdown">
+          <!-- filled by JS -->
+        </div>
+        <div class="total-shirt-cost">
+          <span style="font-size:14px; color:var(--muted);">Total / shirt</span>
+          <span class="val" id="vcTotal">£0.00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-info" id="vcAlert" style="display:none">
+      ✅ Great! Every shirt Alex makes costs <strong id="vcAlertVal">£0</strong>. This is the variable cost per unit.
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-secondary" onclick="goTo(1)">← Back</button>
+      <div class="nav-hint">Select all 4 ingredients</div>
+      <button class="btn btn-primary" id="vcNext" onclick="goTo(3)" disabled>Next: Set Your Price →</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 3: PRICING & BREAK-EVEN ===== -->
+  <div class="screen" id="screen3">
+    <div class="stage-badge"><div class="step-num">3</div> Stage 3 of 4 — Pricing & Break-Even</div>
+    <div class="concept-pill">💡 Break-even = point where you cover ALL costs (no profit yet!)</div>
+    <h2>How much will Alex charge?</h2>
+    <p class="subtitle">Drag the slider to set your selling price per shirt. Watch how it affects your <span class="tooltip">contribution margin<span class="tip-text">Contribution Margin = Selling Price minus Variable Cost per unit. Each sale "contributes" this amount towards covering Fixed Costs.</span></span> and break-even point.</p>
+
+    <div class="pricing-layout">
+      <div class="price-control card">
+        <div class="price-label">Selling Price Per Shirt</div>
+        <div class="price-display" id="priceDisplay">£15</div>
+        <div class="slider-wrap">
+          <input type="range" id="priceSlider" min="8" max="30" value="15" step="1" oninput="updatePricing()">
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px;">
+            <span>£8</span><span>£30</span>
+          </div>
+        </div>
+
+        <div class="pie-legend" id="pieLegend">
+          <!-- filled by JS -->
+        </div>
+
+        <div class="be-formula" id="beFormula">
+          Fixed Costs: £<span id="beFC">0</span><br>
+          ÷ Contribution Margin: £<span id="beCM">0</span><br>
+          = Break-even: <span id="beBE" style="color:var(--accent3)">0</span> shirts
+        </div>
+        <div class="be-warning" id="beWarn">⚠️ Price is too low! You'd be selling at a loss.</div>
+      </div>
+
+      <div>
+        <div class="breakeven-visual">
+          <div class="be-label">Break-Even Point</div>
+          <div class="be-number" id="beNumber">0</div>
+          <div style="font-size:14px; color:var(--muted);">shirts to sell</div>
+          <div style="margin-top:16px; font-size:13px; color:var(--muted);">Before selling shirt #<span id="beNumberInline" style="color:var(--accent3); font-weight:700">0</span>, Alex makes <strong style="color:var(--accent2)">ZERO profit</strong>. After that, every shirt = pure profit!</div>
+        </div>
+
+        <!-- PIE CHART -->
+        <div class="card" style="margin-top:16px;">
+          <div class="chart-title">Price Breakdown</div>
+          <div class="pie-container">
+            <svg class="pie-svg" viewBox="0 0 100 100" id="pieSVG">
+              <circle r="40" cx="50" cy="50" fill="#1e1e1e"/>
+              <circle id="pieVC" r="20" cx="50" cy="50" fill="transparent" stroke="#ff4d4d" stroke-width="40" stroke-dasharray="0 126" stroke-dashoffset="31.5" style="transition:stroke-dasharray 0.5s"/>
+              <circle id="pieFC" r="20" cx="50" cy="50" fill="transparent" stroke="#f5c400" stroke-width="40" stroke-dasharray="0 126" stroke-dashoffset="31.5" style="transition:all 0.5s"/>
+              <circle id="pieProfit" r="20" cx="50" cy="50" fill="transparent" stroke="#00e5a0" stroke-width="40" stroke-dasharray="0 126" stroke-dashoffset="31.5" style="transition:all 0.5s"/>
+              <text x="50" y="54" text-anchor="middle" font-family="'Bebas Neue'" font-size="14" fill="white" id="pieCenter">£15</text>
+            </svg>
+          </div>
+          <div class="chart-legend" id="chartLegend">
+            <div class="cl-row"><div class="cl-dot" style="background:#ff4d4d"></div> Variable Cost <span class="legend-val" id="lcVC">£0</span></div>
+            <div class="cl-row"><div class="cl-dot" style="background:#f5c400"></div> Fixed Cost share <span class="legend-val" id="lcFC">£0</span></div>
+            <div class="cl-row"><div class="cl-dot" style="background:#00e5a0"></div> Profit margin <span class="legend-val" id="lcProfit">£0</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-secondary" onclick="goTo(2)">← Back</button>
+      <div class="nav-hint">Adjust until break-even looks realistic</div>
+      <button class="btn btn-primary" onclick="goTo(4)">Next: Sales Forecast →</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 4: SALES FORECAST ===== -->
+  <div class="screen" id="screen4">
+    <div class="stage-badge"><div class="step-num">4</div> Stage 4 of 4 — Revenue & Profit Forecast</div>
+    <div class="concept-pill">💡 Profit = Revenue − Total Costs</div>
+    <h2>How many shirts can Alex sell?</h2>
+    <p class="subtitle">Slide to change monthly sales. Watch revenue, costs, and profit update live!</p>
+
+    <div class="forecast-layout">
+      <div class="sales-control">
+        <div class="control-card">
+          <label>Monthly Sales (units)</label>
+          <div class="val-display" id="salesDisplay">50</div>
+          <input type="range" id="salesSlider" min="5" max="300" value="50" step="5" oninput="updateForecast()">
+          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:4px;">
+            <span>5 shirts</span><span>300 shirts</span>
+          </div>
+        </div>
+
+        <div class="profit-meter">
+          <div style="font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Monthly Profit / Loss</div>
+          <div class="profit-val zero" id="profitDisplay">£0</div>
+          <div class="profit-status" id="profitStatus">—</div>
+        </div>
+
+        <div class="card">
+          <div style="font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px;">Numbers Breakdown</div>
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--muted)">Revenue</span>
+              <span style="font-family:'Space Mono',monospace; color:var(--accent)" id="revenueVal">£0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--muted)">Variable Costs</span>
+              <span style="font-family:'Space Mono',monospace; color:var(--accent2)" id="vcTotalVal">£0</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:14px;">
+              <span style="color:var(--muted)">Fixed Costs</span>
+              <span style="font-family:'Space Mono',monospace; color:var(--accent2)" id="fcTotalVal">£0</span>
+            </div>
+            <div style="border-top:1px solid var(--border); padding-top:8px; display:flex; justify-content:space-between; font-size:15px; font-weight:700;">
+              <span>Total Costs</span>
+              <span style="font-family:'Space Mono',monospace; color:var(--accent2)" id="totalCostVal">£0</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-wrapper">
+        <div class="chart-title">Monthly Forecast — 6 Months</div>
+        <div class="bar-chart" id="barChart">
+          <!-- filled by JS -->
+        </div>
+        <div class="chart-legend">
+          <div class="cl-row"><div class="cl-dot" style="background:#f5c400"></div>Revenue</div>
+          <div class="cl-row"><div class="cl-dot" style="background:#ff4d4d"></div>Total Cost</div>
+          <div class="cl-row"><div class="cl-dot" style="background:#00e5a0"></div>Profit</div>
+        </div>
+        <div class="alert alert-warn" id="forecastTip" style="margin-top:16px; display:none"></div>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-secondary" onclick="goTo(3)">← Back</button>
+      <div class="nav-hint">Find your profitable sweet spot 🎯</div>
+      <button class="btn btn-green" onclick="showVerdict()">See Verdict 🏆</button>
+    </div>
+  </div>
+
+  <!-- ===== SCREEN 5: VERDICT ===== -->
+  <div class="screen" id="screen5">
+    <div class="stage-badge"><div class="step-num">✓</div> Final Verdict</div>
+    <h2>Is Alex's Business Viable?</h2>
+    <p class="subtitle" style="margin-bottom:28px;">Here's the complete financial picture based on your decisions.</p>
+
+    <div class="verdict-layout">
+      <div class="verdict-main" id="verdictMain">
+        <span class="verdict-emoji" id="verdictEmoji">🤔</span>
+        <div class="verdict-title" id="verdictTitle">Calculating...</div>
+        <div class="verdict-sub" id="verdictSub"></div>
+        <div style="margin-top:20px; background:var(--surface); border-radius:12px; padding:16px;">
+          <div style="font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:10px;">Your Score</div>
+          <div style="font-family:'Bebas Neue', sans-serif; font-size:64px; color:var(--accent)" id="finalScore">0</div>
+          <div style="font-size:13px; color:var(--muted)">out of 500 points</div>
+        </div>
+      </div>
+
+      <div class="summary-table" id="summaryTable">
+        <!-- filled by JS -->
+      </div>
+    </div>
+
+    <div class="takeaways">
+      <div class="takeaway-title">📚 Key Takeaways</div>
+      <div class="takeaway-item"><span class="take-icon">📌</span><div><strong>Fixed Costs</strong> don't change with volume. Know them upfront.</div></div>
+      <div class="takeaway-item"><span class="take-icon">🔄</span><div><strong>Variable Costs</strong> grow with every unit made. Keep them low!</div></div>
+      <div class="takeaway-item"><span class="take-icon">⚖️</span><div><strong>Break-Even Point</strong> = Fixed Costs ÷ Contribution Margin. Must sell this many before making any profit.</div></div>
+      <div class="takeaway-item"><span class="take-icon">💰</span><div><strong>Profit</strong> = Revenue − Total Costs. Feasibility means this number is positive and sustainable.</div></div>
+      <div class="takeaway-item"><span class="take-icon">🚀</span><div><strong>Feasibility Analysis</strong> helps investors and lenders decide if they'll back your idea.</div></div>
+    </div>
+
+    <div class="restart-area">
+      <button class="btn btn-primary" onclick="restart()">🔁 Play Again & Beat Your Score</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// GAME STATE
+// ============================================================
+let state = {
+  currentScreen: 0,
+  score: 0,
+  fixedCosts: [],
+  vcItems: [],
+  sellingPrice: 15,
+  monthlySales: 50,
+};
+
+// ============================================================
+// DATA
+// ============================================================
+const FIXED_ITEMS = [
+  { id:'press', icon:'🔥', name:'Heat Press Machine', amount:500, note:'One-time purchase' },
+  { id:'software', icon:'🖥️', name:'Design Software', amount:150, note:'Annual licence' },
+  { id:'rent', icon:'🏠', name:'Studio Rent (monthly)', amount:300, note:'Per month' },
+  { id:'website', icon:'🌐', name:'Website + Domain', amount:100, note:'Annual' },
+  { id:'logo', icon:'🎨', name:'Logo Design', amount:80, note:'One-time' },
+  { id:'reg', icon:'📋', name:'Business Registration', amount:20, note:'One-time' },
+];
+
+const VC_ITEMS = [
+  { id:'shirt', icon:'👕', name:'Blank T-Shirt', cost:3.00, desc:'Plain cotton tee, wholesale' },
+  { id:'ink', icon:'🖨️', name:'Ink / Transfer Film', cost:1.50, desc:'Per print, heat transfer' },
+  { id:'pack', icon:'📦', name:'Packaging & Bag', cost:0.50, desc:'Branded poly bag + label' },
+  { id:'labour', icon:'⏱️', name:'Labour (your time)', cost:2.00, desc:'15 mins @ £8/hr estimate' },
+];
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function goTo(n) {
+  const screens = document.querySelectorAll('.screen');
+  screens.forEach(s => s.classList.remove('active'));
+  document.getElementById('screen'+n).classList.add('active');
+  state.currentScreen = n;
+  updateDots();
+  window.scrollTo(0,0);
+
+  if (n === 1) renderFixed();
+  if (n === 2) renderVC();
+  if (n === 3) { updatePricing(); }
+  if (n === 4) { updateForecast(); }
+}
+
+function updateDots() {
+  document.querySelectorAll('.dot').forEach((d,i) => {
+    d.classList.remove('active','done');
+    if (i < state.currentScreen) d.classList.add('done');
+    if (i === state.currentScreen) d.classList.add('active');
+  });
+}
+
+// ============================================================
+// SCORE
+// ============================================================
+function addScore(pts, label) {
+  state.score += pts;
+  document.getElementById('scoreDisplay').textContent = state.score;
+  const pop = document.createElement('div');
+  pop.className = 'score-pop';
+  pop.textContent = '+' + pts + ' ' + label;
+  document.body.appendChild(pop);
+  setTimeout(() => pop.remove(), 1600);
+}
+
+// ============================================================
+// SCREEN 1: FIXED COSTS
+// ============================================================
+function renderFixed() {
+  const grid = document.getElementById('fixedGrid');
+  grid.innerHTML = '';
+  FIXED_ITEMS.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'cost-item' + (state.fixedCosts.includes(item.id) ? ' selected':'');
+    div.id = 'fc_'+item.id;
+    div.innerHTML = `
+      <div class="check">✓</div>
+      <div class="item-icon">${item.icon}</div>
+      <div class="item-name">${item.name}</div>
+      <div class="item-amount">£${item.amount}</div>
+      <div class="item-note">${item.note}</div>
+    `;
+    div.onclick = () => toggleFixed(item.id);
+    grid.appendChild(div);
+  });
+  updateFixedTotal();
+}
+
+function toggleFixed(id) {
+  const idx = state.fixedCosts.indexOf(id);
+  if (idx > -1) {
+    state.fixedCosts.splice(idx,1);
+    document.getElementById('fc_'+id).classList.remove('selected');
+  } else {
+    state.fixedCosts.push(id);
+    document.getElementById('fc_'+id).classList.add('selected');
+    addScore(10, '💰');
+  }
+  updateFixedTotal();
+}
+
+function updateFixedTotal() {
+  const total = state.fixedCosts.reduce((s,id) => {
+    const item = FIXED_ITEMS.find(f=>f.id===id);
+    return s + (item ? item.amount : 0);
+  }, 0);
+  document.getElementById('fixedTotal').textContent = '£'+total;
+  const hint = document.getElementById('fixedHint');
+  const navHint = document.getElementById('fixedNavHint');
+  const btn = document.getElementById('fixedNext');
+  if (state.fixedCosts.length >= 3) {
+    hint.textContent = `✅ Alex needs £${total} to start up!`;
+    hint.style.color = 'var(--accent3)';
+    navHint.textContent = '✅ Ready to continue!';
+    btn.disabled = false;
+  } else {
+    hint.textContent = '👆 Select at least 3 items Alex needs';
+    hint.style.color = '';
+    navHint.textContent = `Select at least ${3 - state.fixedCosts.length} more item(s)`;
+    btn.disabled = true;
+  }
+}
+
+function getFixedTotal() {
+  return state.fixedCosts.reduce((s,id) => {
+    const item = FIXED_ITEMS.find(f=>f.id===id);
+    return s + (item ? item.amount : 0);
+  }, 0);
+}
+
+// ============================================================
+// SCREEN 2: VARIABLE COSTS
+// ============================================================
+function renderVC() {
+  const container = document.getElementById('vcItems');
+  container.innerHTML = '';
+  VC_ITEMS.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'vc-item' + (state.vcItems.includes(item.id) ? ' selected':'');
+    div.id = 'vc_'+item.id;
+    div.innerHTML = `
+      <div class="vc-icon">${item.icon}</div>
+      <div class="vc-info">
+        <div class="vc-name">${item.name}</div>
+        <div class="vc-desc">${item.desc}</div>
+      </div>
+      <div class="vc-price">£${item.cost.toFixed(2)}</div>
+      <div class="vc-check">✅</div>
+    `;
+    div.onclick = () => toggleVC(item.id);
+    container.appendChild(div);
+  });
+  updateVCTotal();
+}
+
+function toggleVC(id) {
+  const idx = state.vcItems.indexOf(id);
+  if (idx > -1) {
+    state.vcItems.splice(idx,1);
+    document.getElementById('vc_'+id).classList.remove('selected');
+  } else {
+    state.vcItems.push(id);
+    document.getElementById('vc_'+id).classList.add('selected');
+    addScore(15, '🔍');
+  }
+  updateVCTotal();
+}
+
+function updateVCTotal() {
+  const total = getVCTotal();
+  document.getElementById('vcTotal').textContent = '£'+total.toFixed(2);
+  const breakdown = document.getElementById('vcBreakdown');
+  breakdown.innerHTML = '';
+  state.vcItems.forEach((id,i) => {
+    const item = VC_ITEMS.find(v=>v.id===id);
+    if (!item) return;
+    const row = document.createElement('div');
+    row.className = 'breakdown-row';
+    row.innerHTML = `<span><span class="row-icon">${item.icon}</span>${item.name}</span><span class="row-cost">£${item.cost.toFixed(2)}</span>`;
+    breakdown.appendChild(row);
+    setTimeout(() => row.classList.add('visible'), i*100);
+  });
+  const alert = document.getElementById('vcAlert');
+  const btn = document.getElementById('vcNext');
+  if (state.vcItems.length === VC_ITEMS.length) {
+    alert.style.display = 'flex';
+    document.getElementById('vcAlertVal').textContent = '£'+total.toFixed(2);
+    btn.disabled = false;
+  } else {
+    alert.style.display = 'none';
+    btn.disabled = true;
+  }
+}
+
+function getVCTotal() {
+  return state.vcItems.reduce((s,id) => {
+    const item = VC_ITEMS.find(v=>v.id===id);
+    return s + (item ? item.cost : 0);
+  }, 0);
+}
+
+// ============================================================
+// SCREEN 3: PRICING & BREAK EVEN
+// ============================================================
+function updatePricing() {
+  const price = parseInt(document.getElementById('priceSlider').value);
+  state.sellingPrice = price;
+  document.getElementById('priceDisplay').textContent = '£'+price;
+  document.getElementById('pieCenter').textContent = '£'+price;
+
+  const vc = getVCTotal();
+  const fc = getFixedTotal();
+  const cm = price - vc;
+  const be = cm > 0 ? Math.ceil(fc / cm) : '∞';
+  const fcShare = cm > 0 ? Math.min(fc / cm / be * price, price - vc) : 0;
+  const profitSlice = Math.max(0, price - vc - (cm > 0 ? fcShare : 0));
+
+  document.getElementById('beFC').textContent = fc;
+  document.getElementById('beCM').textContent = cm.toFixed(2);
+  document.getElementById('beNumber').textContent = cm > 0 ? be : '∞';
+  document.getElementById('beNumberInline').textContent = cm > 0 ? be : '∞';
+  document.getElementById('beBE').textContent = cm > 0 ? be : '∞';
+  document.getElementById('beWarn').style.display = cm <= 0 ? 'block' : 'none';
+
+  // Legend
+  document.getElementById('lcVC').textContent = '£'+vc.toFixed(2);
+  document.getElementById('lcFC').textContent = cm > 0 ? '£'+Math.min(price-vc, fcShare).toFixed(2) : '—';
+  document.getElementById('lcProfit').textContent = cm > 0 ? '£'+Math.max(0,cm).toFixed(2) : 'Loss!';
+
+  // Pie chart
+  const circum = 125.66;
+  const vcPct = vc / price;
+  const cmPct = Math.max(0, cm / price);
+  const fcPct = 0; // simplified — contribution shown as profit
+
+  const vcDash = vcPct * circum;
+  const cmDash = cmPct * circum;
+
+  const vcEl = document.getElementById('pieVC');
+  const cmEl = document.getElementById('pieProfit');
+  const fcEl = document.getElementById('pieFC');
+
+  vcEl.setAttribute('stroke-dasharray', `${vcDash} ${circum}`);
+  vcEl.setAttribute('stroke-dashoffset', 31.5);
+
+  cmEl.setAttribute('stroke-dasharray', `${cmDash} ${circum}`);
+  cmEl.setAttribute('stroke-dashoffset', 31.5 - vcDash);
+
+  fcEl.setAttribute('stroke-dasharray', `0 ${circum}`);
+}
+
+// ============================================================
+// SCREEN 4: SALES FORECAST
+// ============================================================
+function updateForecast() {
+  const units = parseInt(document.getElementById('salesSlider').value);
+  state.monthlySales = units;
+  document.getElementById('salesDisplay').textContent = units;
+
+  const price = state.sellingPrice;
+  const vc = getVCTotal();
+  const fc = getFixedTotal();
+  const rev = price * units;
+  const varCosts = vc * units;
+  const totalCost = fc + varCosts;
+  const profit = rev - totalCost;
+
+  document.getElementById('revenueVal').textContent = '£'+rev.toLocaleString();
+  document.getElementById('vcTotalVal').textContent = '£'+varCosts.toLocaleString();
+  document.getElementById('fcTotalVal').textContent = '£'+fc.toLocaleString();
+  document.getElementById('totalCostVal').textContent = '£'+totalCost.toLocaleString();
+
+  const profitEl = document.getElementById('profitDisplay');
+  const statusEl = document.getElementById('profitStatus');
+  profitEl.textContent = (profit >= 0 ? '+' : '') + '£' + profit.toLocaleString();
+  profitEl.className = 'profit-val ' + (profit > 0 ? 'positive' : profit < 0 ? 'negative' : 'zero');
+
+  if (profit > 0) {
+    statusEl.textContent = '🟢 Profitable!';
+    statusEl.className = 'profit-status status-profit';
+  } else if (profit < 0) {
+    statusEl.textContent = '🔴 Making a Loss';
+    statusEl.className = 'profit-status status-loss';
+  } else {
+    statusEl.textContent = '⚖️ Break-Even';
+    statusEl.className = 'profit-status status-be';
+  }
+
+  renderBarChart(units, price, vc, fc);
+
+  const tipEl = document.getElementById('forecastTip');
+  const be = Math.ceil(fc / (price - vc));
+  if (units < be) {
+    tipEl.style.display = 'flex';
+    tipEl.textContent = `⚠️ Alex needs to sell at least ${be} shirts/month to break even. Currently ${be - units} shirts short!`;
+  } else {
+    tipEl.style.display = 'none';
+  }
+}
+
+function renderBarChart(baseUnits, price, vc, fc) {
+  const chart = document.getElementById('barChart');
+  chart.innerHTML = '';
+  const months = [0.5, 0.7, 0.85, 1, 1.15, 1.3];
+  const labels = ['M1','M2','M3','M4','M5','M6'];
+
+  let maxVal = 0;
+  const vals = months.map(m => {
+    const u = Math.round(baseUnits * m);
+    const r = price * u;
+    const tc = fc + vc * u;
+    const p = r - tc;
+    maxVal = Math.max(maxVal, r, tc);
+    return {u,r,tc,p};
+  });
+
+  const scale = 140 / maxVal;
+
+  vals.forEach((v,i) => {
+    const grp = document.createElement('div');
+    grp.className = 'bar-group';
+    const revH = Math.max(4, v.r * scale);
+    const costH = Math.max(4, v.tc * scale);
+    const profitH = Math.abs(v.p) * scale;
+    const profitClass = v.p >= 0 ? 'bar-profit-pos' : 'bar-profit-neg';
+    grp.innerHTML = `
+      <div style="display:flex;gap:3px;align-items:flex-end;flex:1;justify-content:center;width:100%">
+        <div class="bar bar-rev" style="height:${revH}px;flex:1" title="Revenue: £${v.r}"></div>
+        <div class="bar bar-cost" style="height:${costH}px;flex:1" title="Cost: £${v.tc}"></div>
+        <div class="bar ${profitClass}" style="height:${Math.max(4,profitH)}px;flex:1" title="Profit: £${v.p}"></div>
+      </div>
+      <div class="bar-label">${labels[i]}<br><span style="font-size:9px">${v.u}u</span></div>
+    `;
+    chart.appendChild(grp);
+  });
+}
+
+// ============================================================
+// SCREEN 5: VERDICT
+// ============================================================
+function showVerdict() {
+  const vc = getVCTotal();
+  const fc = getFixedTotal();
+  const price = state.sellingPrice;
+  const units = state.monthlySales;
+  const cm = price - vc;
+  const be = cm > 0 ? Math.ceil(fc / cm) : 9999;
+  const rev = price * units;
+  const totalCost = fc + vc * units;
+  const profit = rev - totalCost;
+  const margin = rev > 0 ? ((profit / rev) * 100).toFixed(1) : 0;
+
+  let verdictScore = 0;
+  if (profit > 0) verdictScore += 100;
+  if (units >= be) verdictScore += 100;
+  if (margin > 20) verdictScore += 100;
+  if (fc < 1000) verdictScore += 50;
+  if (vc < 8) verdictScore += 50;
+  addScore(verdictScore, '🏆');
+
+  let emoji, title, sub;
+  if (profit > 500 && margin > 20) {
+    emoji='🚀'; title='HIGHLY VIABLE!'; sub=`Alex's business looks excellent. At ${units} shirts/month with £${profit.toLocaleString()} monthly profit and a ${margin}% margin, this is investment-ready.`;
+  } else if (profit > 0) {
+    emoji='✅'; title='VIABLE — KEEP GOING!'; sub=`Alex is profitable! £${profit.toLocaleString()}/month profit. To grow, focus on increasing sales volume or reducing variable costs.`;
+  } else if (profit === 0) {
+    emoji='⚖️'; title='BREAK-EVEN'; sub=`Alex is covering costs but making no profit. Sell more units or raise the price slightly to move into profit.`;
+  } else {
+    emoji='⚠️'; title='NOT YET VIABLE'; sub=`Alex is losing £${Math.abs(profit).toLocaleString()}/month. To fix this: sell more shirts (need ${be - units} more/month), raise prices, or cut costs.`;
+  }
+
+  document.getElementById('verdictEmoji').textContent = emoji;
+  document.getElementById('verdictTitle').textContent = title;
+  document.getElementById('verdictSub').textContent = sub;
+  document.getElementById('finalScore').textContent = state.score;
+
+  const table = document.getElementById('summaryTable');
+  table.innerHTML = '';
+  const rows = [
+    { label:'Startup (Fixed) Costs', val:'£'+fc, cls:'bad' },
+    { label:'Variable Cost / Shirt', val:'£'+vc.toFixed(2), cls:'bad' },
+    { label:'Selling Price', val:'£'+price, cls:'neutral' },
+    { label:'Contribution Margin', val:'£'+cm.toFixed(2), cls: cm > 0 ? 'good':'bad' },
+    { label:'Break-Even Point', val: be+'  shirts/mo', cls: units >= be ? 'good':'bad' },
+    { label:'Monthly Revenue', val:'£'+rev.toLocaleString(), cls:'neutral' },
+    { label:'Monthly Total Cost', val:'£'+totalCost.toLocaleString(), cls:'bad' },
+    { label:'Monthly Profit/Loss', val:(profit>=0?'+':'')+'£'+profit.toLocaleString(), cls: profit>0?'good':'bad' },
+    { label:'Profit Margin', val: margin+'%', cls: margin>20?'good': margin>0?'neutral':'bad' },
+  ];
+  rows.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'sum-row';
+    row.innerHTML = `<div class="sum-label">${r.label}</div><div class="sum-val ${r.cls}">${r.val}</div>`;
+    table.appendChild(row);
+  });
+
+  goTo(5);
+}
+
+// ============================================================
+// RESTART
+// ============================================================
+function restart() {
+  state = {
+    currentScreen: 0,
+    score: 0,
+    fixedCosts: [],
+    vcItems: [],
+    sellingPrice: 15,
+    monthlySales: 50,
+  };
+  document.getElementById('scoreDisplay').textContent = '0';
+  goTo(0);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  updateDots();
+});
+</script>
+</body>
+</html>
